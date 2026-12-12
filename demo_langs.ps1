@@ -57,8 +57,11 @@ function Invoke-JavaScriptDemo {
 }
 
 function Invoke-PowerShellDemo {
-    Write-Host "`n${GREEN}[PowerShell] Running AES-256-GCM example...${NC}"
+    Write-Host "`n${GREEN}[PowerShell] Running AES-256-GCM & Native PQC (ML-KEM-768, ML-DSA-65, SLH-DSA) examples...${NC}"
     & "$PSScriptRoot/powershell/AesGcmExample.ps1"
+    & "$PSScriptRoot/powershell/MlKemExample.ps1"
+    & "$PSScriptRoot/powershell/MlDsaExample.ps1"
+    & "$PSScriptRoot/powershell/SlhDsaExample.ps1"
 }
 
 switch ($Choice.ToLower()) {

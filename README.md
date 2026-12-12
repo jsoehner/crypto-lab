@@ -2,59 +2,66 @@
 
 *(Formerly `secure_crypto_reference_examples`)*
 
-Vetted classical and post-quantum (PQC) cryptographic reference implementations in **Python**, **Java 25**, **JavaScript (Node.js 22)**, and **PowerShell**, paired with Architectural Decision Records (ADRs) and an automated SBOM/CBOM supply-chain pipeline.
+Vetted classical and post-quantum (PQC) cryptographic reference implementations in **Python 3.15 (`cryptography>=51.0.1`)**, **PowerShell 7.7+ (`.NET 11+`)**, **Java 25 (`OpenJDK 25.0.5`)**, and **JavaScript (`Node.js 22` + `@noble/post-quantum 0.8.0`)**, paired with Architectural Decision Records (ADRs), automated multi-language CI tests, and SBOM/CBOM supply-chain governance.
 
-**Version:** `2.0.0` (see [CHANGELOG.md](CHANGELOG.md) and [PQC Migration Assessment](docs/security/PQC_MIGRATION_ASSESSMENT.md))
+**Version:** `3.0.0` (see [CHANGELOG.md](CHANGELOG.md), [PQC Migration Assessment & ECDSA-P256 Deprecation Guide](docs/security/PQC_MIGRATION_ASSESSMENT.md), and [FAQ](docs/FAQ.md))
 
-> **Build Verification (`2026-11-21` · `v2.0.0`):** Verified jointly with `ctm-ekm-lab` across Python 3.15 (15 offline + 8 live mTLS tests + `demo_langs.sh` auto-activation), Java 25, and Node.js 22 by **Jeffs' Automated build and deploy agent** — see [docs/BUILD_VERIFICATION.md](docs/BUILD_VERIFICATION.md).
+![Crypto Lab v3.0 Multi-Runtime PQC Migration Architecture](docs/assets/pqc-v3-migration-architecture.jpg)
 
 ## Why This Project Exists
 
-Teams migrating to modern cryptography face two recurring problems:
+Teams migrating to modern cryptography face three urgent problems:
 1. **Misconfigured classical primitives** (reused nonces, missing AAD, non-constant-time tag checks, or weak KDFs).
-2. **Quantum migration blind spots** ("Harvest Now, Decrypt Later" exposure on RSA, X25519, and Ed25519 without visibility into where those primitives live).
+2. **Accelerated ECDSA-P256 deprecation & distrust** (Windows root distrust **Feb 23, 2027**, Chrome/Edge CA distrust **Mar 15, 2027**, NISTIR 8547, and disallowance of all elliptic curves below 384 bits).
+3. **Quantum migration blind spots** ("Harvest Now, Decrypt Later" exposure on RSA, X25519, and Ed25519 without visibility into where those primitives live).
 
-This repository serves as a hands-on reference exercise. It shows how to implement each primitive safely, test both happy paths and tamper rejection, and audit the resulting codebase with automated Software and Cryptographic Bills of Materials (SBOM & CBOM).
+## Before vs. After (`v2.0.0` → `v3.0.0`)
 
-## PQC Upgrade Path Dashboard
+| Area | Previously Acceptable (`v2.0.0`) | Now Mandatory (`v3.0.0`) |
+|---|---|---|
+| **Elliptic Curves** | `ECDSA-P256` (`secp256r1`) & 256-bit curves widely used | **All ECC `< 384-bit` DISALLOWED** (`P-256`, `secp256k1`, `P-224`, `P-192` rejected by policy guards); `P-384` / `P-521` allowed **only** as transitional classical bridges paired with PQC |
+| **Digital Signatures** | `Ed25519`, `ECDSA-P256`, `RSA-PSS` | **ML-DSA-65 (FIPS 204)** with domain-separation `context`, **SLH-DSA (FIPS 205)**, or **Dual-Sign (`ML-DSA-65 + ECDSA-P384`)** |
+| **Key Establishment** | Standalone `X25519 + HKDF-SHA-256` or `RSA-OAEP` | **Hybrid `X25519 + ML-KEM-768`** or **`ML-KEM-768` (FIPS 203)** with **`HKDF-SHA-384`** + **`AES-256-GCM`** |
+| **Runtime PQC Coverage** | Java 25 & Node.js only; Python & PowerShell 🔴 Blocked | **All 4 runtimes 🟢 Unlocked** (`cryptography>=51.0.1` + OpenSSL 4.0; PowerShell 7.7 / `.NET 11`; Java 25; Node 22 + `@noble/post-quantum@0.8.0`) |
 
-This dashboard summarizes current PQC support across the repository's language runtimes and highlights where native upgrades are blocked. See the full [PQC Upgrade Path Support & Blockers Report](docs/security/PQC_UPGRADE_PATH_SUPPORT.md) and [PQC Migration Assessment](docs/security/PQC_MIGRATION_ASSESSMENT.md).
+See [ADR-015](ADRs/015-ecdsa-p256-deprecation-and-multi-runtime-pqc-migration.md) and [PQC Migration Assessment](docs/security/PQC_MIGRATION_ASSESSMENT.md) for full details and timelines.
 
-| Language / Runtime | Classical Asymmetric | ML-KEM-768 (FIPS 203) | Hybrid X25519 + ML-KEM-768 | ML-DSA-65 (FIPS 204) | SLH-DSA (FIPS 205) | Current Blocker / Next Unlock |
+## PQC Upgrade Path Dashboard (`v3.0.0`)
+
+See the full [PQC Upgrade Path Support & Blockers Report](docs/security/PQC_UPGRADE_PATH_SUPPORT.md).
+
+| Language / Runtime | Classical Asymmetric | ML-KEM-768 (FIPS 203) | Hybrid X25519 + ML-KEM-768 | ML-DSA-65 (FIPS 204) | SLH-DSA (FIPS 205) | Remaining Gap / Notes |
 |---|---|---|---|---|---|---|
-| **Java 25** (`OpenJDK 25.0.4.1`) | `X25519`, `Ed25519`, `RSA-3072` | 🟢 Native (JEP 496) | 🟢 Native | 🟢 Native (JEP 497) | 🔴 Blocked | Standard JCA lacks `SLH-DSA`; LTS `< JDK 24` lacks all PQC |
-| **JavaScript** (`Node.js v22.23.2`) | `X25519` (`node:crypto`) | 🟡 `@noble/post-quantum` | 🟡 `node:crypto` + `@noble` | 🟡 `@noble/post-quantum` | 🟡 `@noble/post-quantum` | `node:crypto` stdlib awaits OpenSSL 3.5+ PQC bindings |
-| **Python** (`cryptography 50.0.0`) | `X25519`, `Ed25519`, `RSA-3072` | 🔴 Blocked | 🔴 Blocked | 🔴 Blocked | 🔴 Blocked | PyCA `cryptography` has no native `ML-KEM`/`ML-DSA`/`SLH-DSA` API yet |
-| **PowerShell** (`.NET`) | `AesGcm` only | 🔴 Blocked | 🔴 Blocked | 🔴 Blocked | 🔴 Blocked | Requires .NET 10+ and OS OpenSSL 3.5+ / CNG support |
+| **Python** (`cryptography 51.0.1` / `OpenSSL 4.0.3`) | `X25519`, `Ed25519`, `RSA-3072`, `P-384` bridge | 🟢 Native (`mlkem`) | 🟢 Native | 🟢 Native (`mldsa` + P-384 Dual-Sign) | 🟡 Pending PyCA binding | Unlocked in `v3.0.0` via OpenSSL 3.5+/4.0 |
+| **PowerShell** (`7.7.1` / `.NET 11.0.1`) | `AesGcm`, `P-384` policy | 🟢 Native (`MLKem`) | 🟡 Composable | 🟢 Native (`MLDsa`) | 🟢 Native (`SlhDsa`) | Unlocked in `v3.0.0` via `.NET 10+/11+` |
+| **Java 25** (`OpenJDK 25.0.5.1`) | `X25519`, `Ed25519`, `RSA-3072`, `P-384` bridge | 🟢 Native (JEP 496) | 🟢 Native | 🟢 Native (JEP 497 + P-384 Dual-Sign) | 🔴 Blocked in std JCA | Standard JCA lacks `SLH-DSA`; LTS `< JDK 24` lacks all PQC |
+| **JavaScript** (`Node.js v22.23.2` / `@noble/post-quantum 0.8.0`) | `X25519`, `P-384` bridge | 🟡 `@noble/post-quantum` | 🟡 `node:crypto` + `@noble` | 🟡 `@noble` + P-384 Dual-Sign | 🟡 `@noble/post-quantum` | `node:crypto` stdlib awaits OpenSSL 3.5+ PQC bindings |
 
 ## Supported Primitives & PQC Readiness
 
-| Category | Primitive / Standard | Quantum Status | Python | Java 25 | JavaScript (Node.js) | PowerShell |
+| Category | Primitive / Standard | Quantum Status | Python | PowerShell (.NET 11) | Java 25 | JavaScript (Node.js) |
 |---|---|---|---|---|---|---|
-| **PQC Key Encapsulation** | **ML-KEM-768** (NIST FIPS 203) & KEM-DEM | Post-Quantum Ready | — | [MlKemExample.java](java/src/main/java/org/example/crypto/MlKemExample.java) | [ml_kem_example.js](javascript/src/ml_kem_example.js) | — |
-| **Hybrid Key Agreement** | **X25519 + ML-KEM-768** + HKDF-SHA-256 | Post-Quantum Ready (Hybrid) | — | [HybridX25519MlKemExample.java](java/src/main/java/org/example/crypto/HybridX25519MlKemExample.java) | [hybrid_kem_example.js](javascript/src/hybrid_kem_example.js) | — |
-| **PQC Digital Signatures** | **ML-DSA-65** (NIST FIPS 204) | Post-Quantum Ready | — | [MlDsaExample.java](java/src/main/java/org/example/crypto/MlDsaExample.java) | [ml_dsa_example.js](javascript/src/ml_dsa_example.js) | — |
-| **PQC Hash-Based Signatures** | **SLH-DSA-SHA2-128f** (NIST FIPS 205) | Post-Quantum Ready | — | — | [slh_dsa_example.js](javascript/src/slh_dsa_example.js) | — |
-| **Authenticated Encryption** | **AES-256-GCM** (96-bit CSPRNG nonce + AAD) | Grover-Resistant (256-bit) | [aes_gcm_example.py](python/aes_gcm_example.py) | [AesGcmExample.java](java/src/main/java/org/example/crypto/AesGcmExample.java) | [aes_gcm_example.js](javascript/src/aes_gcm_example.js) | [AesGcmExample.ps1](powershell/AesGcmExample.ps1) |
-| **Hashing & MAC** | **SHA-256**, **HMAC-SHA-256** | Grover-Resistant | [hashing_example.py](python/hashing_example.py), [hmac_example.py](python/hmac_example.py) | [HashingExample.java](java/src/main/java/org/example/crypto/HashingExample.java), [HmacExample.java](java/src/main/java/org/example/crypto/HmacExample.java) | [hashing.js](javascript/src/hashing.js), [hmac_example.js](javascript/src/hmac_example.js) | — |
-| **Password KDF** | **PBKDF2-HMAC-SHA-256** | Grover-Resistant | [pbkdf2_example.py](python/pbkdf2_example.py) | [Pbkdf2Example.java](java/src/main/java/org/example/crypto/Pbkdf2Example.java) | — | — |
-| **Key Wrapping & Storage** | **AES Key Wrap (RFC 3394)**, Encrypted PKCS#8 PEM | Grover-Resistant | [aes_key_wrap_example.py](python/aes_key_wrap_example.py), [private_key_serialisation_example.py](python/private_key_serialisation_example.py) | [AesKeyWrapExample.java](java/src/main/java/org/example/crypto/AesKeyWrapExample.java) | — | — |
-| **Cloud HSM (BYOK & CMK)** | Azure Managed HSM & GCP Cloud KMS (`RSA-OAEP` + `AES-KWP` + Envelope) | Cloud-Managed | [azure_keyvault_byok_cmk_example.py](python/azure_keyvault_byok_cmk_example.py), [gcp_kms_byok_cmk_example.py](python/gcp_kms_byok_cmk_example.py) | — | — | — |
-| **External KMS (EKM / HYOK)** | Sovereign Remote Wrap/Unwrap, Policy & Kill-Switch; CipherTrust CE, Vault OIDC Proxy & Stage 3 Multi-Cloud Cascade | Sovereign Control | [external_kms_ekm_example.py](python/external_kms_ekm_example.py), [ciphertrust_ekm_example.py](python/ciphertrust_ekm_example.py), [vault_ekm_proxy_example.py](python/vault_ekm_proxy_example.py), [stage3_multi_cloud_ekm_orchestration.py](python/stage3_multi_cloud_ekm_orchestration.py) | — | — | — |
-| **Classical Asymmetric** | **X25519+HKDF**, **Ed25519**, **RSA-3072 OAEP/PSS** | Quantum-Vulnerable (Migration Target) | [x25519_hkdf_example.py](python/x25519_hkdf_example.py), [ed25519_example.py](python/ed25519_example.py), [rsa_oaep_pss_example.py](python/rsa_oaep_pss_example.py) | [X25519HkdfExample.java](java/src/main/java/org/example/crypto/X25519HkdfExample.java), [Ed25519Example.java](java/src/main/java/org/example/crypto/Ed25519Example.java), [RsaOaepPssExample.java](java/src/main/java/org/example/crypto/RsaOaepPssExample.java) | — | — |
+| **PQC Key Encapsulation** | **ML-KEM-768** (FIPS 203) + `HKDF-SHA-384` + `AES-256-GCM` | Post-Quantum Ready | [ml_kem_example.py](python/ml_kem_example.py) | [MlKemExample.ps1](powershell/MlKemExample.ps1) | [MlKemExample.java](java/src/main/java/org/example/crypto/MlKemExample.java) | [ml_kem_example.js](javascript/src/ml_kem_example.js) |
+| **Hybrid Key Agreement** | **X25519 + ML-KEM-768** + `HKDF-SHA-384` | Post-Quantum Ready (Hybrid) | [hybrid_kem_example.py](python/hybrid_kem_example.py) | — | [HybridX25519MlKemExample.java](java/src/main/java/org/example/crypto/HybridX25519MlKemExample.java) | [hybrid_kem_example.js](javascript/src/hybrid_kem_example.js) |
+| **PQC Digital Signatures & Dual-Sign** | **ML-DSA-65** (FIPS 204) + **P-384** Bridge (P-256 Disallowed) | Post-Quantum Ready | [ml_dsa_example.py](python/ml_dsa_example.py) | [MlDsaExample.ps1](powershell/MlDsaExample.ps1) | [MlDsaExample.java](java/src/main/java/org/example/crypto/MlDsaExample.java) | [ml_dsa_example.js](javascript/src/ml_dsa_example.js) |
+| **PQC Hash-Based Signatures** | **SLH-DSA-SHA2-128f** (FIPS 205) | Post-Quantum Ready | — | [SlhDsaExample.ps1](powershell/SlhDsaExample.ps1) | — | [slh_dsa_example.js](javascript/src/slh_dsa_example.js) |
+| **Authenticated Encryption** | **AES-256-GCM** (96-bit CSPRNG nonce + AAD) | Grover-Resistant (256-bit) | [aes_gcm_example.py](python/aes_gcm_example.py) | [AesGcmExample.ps1](powershell/AesGcmExample.ps1) | [AesGcmExample.java](java/src/main/java/org/example/crypto/AesGcmExample.java) | [aes_gcm_example.js](javascript/src/aes_gcm_example.js) |
+| **Hashing, MAC & KDF** | **SHA-256/384**, **HMAC-SHA-256**, **PBKDF2** | Grover-Resistant | [hashing_example.py](python/hashing_example.py), [hmac_example.py](python/hmac_example.py), [pbkdf2_example.py](python/pbkdf2_example.py) | — | [HashingExample.java](java/src/main/java/org/example/crypto/HashingExample.java), [HmacExample.java](java/src/main/java/org/example/crypto/HmacExample.java), [Pbkdf2Example.java](java/src/main/java/org/example/crypto/Pbkdf2Example.java) | [hashing.js](javascript/src/hashing.js), [hmac_example.js](javascript/src/hmac_example.js) |
+| **Key Wrapping & Cloud/Sovereign EKM** | **AES-KW**, **PKCS#8**, Azure/GCP BYOK, CipherTrust & Vault EKM | Sovereign / Grover-Resistant | [aes_key_wrap_example.py](python/aes_key_wrap_example.py), [external_kms_ekm_example.py](python/external_kms_ekm_example.py), [ciphertrust_ekm_example.py](python/ciphertrust_ekm_example.py), [vault_ekm_proxy_example.py](python/vault_ekm_proxy_example.py), [stage3_multi_cloud_ekm_orchestration.py](python/stage3_multi_cloud_ekm_orchestration.py) | — | [AesKeyWrapExample.java](java/src/main/java/org/example/crypto/AesKeyWrapExample.java) | — |
+| **Classical Asymmetric (Comparison Only)** | **X25519+HKDF**, **Ed25519**, **RSA-3072 OAEP/PSS** | Quantum-Vulnerable (Migration Target) | [x25519_hkdf_example.py](python/x25519_hkdf_example.py), [ed25519_example.py](python/ed25519_example.py), [rsa_oaep_pss_example.py](python/rsa_oaep_pss_example.py) | — | [X25519HkdfExample.java](java/src/main/java/org/example/crypto/X25519HkdfExample.java), [Ed25519Example.java](java/src/main/java/org/example/crypto/Ed25519Example.java), [RsaOaepPssExample.java](java/src/main/java/org/example/crypto/RsaOaepPssExample.java) | — |
 
 ## Quickstart
 
 ### Prerequisites
-- **Python 3.10+**: `pip install -r python/requirements.txt`
+- **Python 3.12+**: `pip install -r python/requirements.txt` (`cryptography>=51.0.1` with OpenSSL 3.5+/4.0)
+- **PowerShell 7.7+** (`.NET 10+/11+` for native `MLKem`, `MLDsa`, `SlhDsa`)
 - **Java 25+** (OpenJDK 24+ required for built-in `ML-KEM` and `ML-DSA` JCA providers)
-- **Node.js 22+**: `cd javascript && npm install`
-- **PowerShell 7+** (`pwsh`, optional for `powershell/AesGcmExample.ps1`)
+- **Node.js 22+**: `cd javascript && npm install` (`@noble/post-quantum@^0.8.0`)
 
 ### Run Interactive Demos
 
 ```bash
-# Bash (prompts for python, java, javascript, powershell, both, or all — or pass as an argument)
+# Bash (python, java, javascript, powershell, both, or all)
 ./demo_langs.sh all
 ```
 
@@ -63,84 +70,46 @@ This dashboard summarizes current PQC support across the repository's language r
 .\demo_langs.ps1 -Choice all
 ```
 
-### Run Test Suites
+### Run Comprehensive Multi-Language Test Suites
 
 ```bash
-# Python unit tests (positive + tamper/wrong-AAD/wrong-password checks)
+# Python unit tests (classical + native PQC + >=384-bit ECC policy + AST scanner + Cloud/EKM)
 python3 -m unittest discover -s python -p 'test_*.py' -v
 
-# Java examples + assertions (CryptoSupport.require + -ea)
+# Java 25 examples + assertions (CryptoSupport.require + -ea)
 ./java/run_all.sh
 java -ea -cp java/out org.example.crypto.TestCrypto
 
-# JavaScript unit tests (AES-GCM, SHA-256, HMAC, ML-KEM-768, ML-DSA-65)
+# JavaScript unit tests (classical + @noble/post-quantum 0.8.0 PQC + >=384-bit ECC policy)
 npm --prefix javascript test
+
+# PowerShell (.NET 11+) unit tests (AES-256-GCM + ML-KEM-768 + ML-DSA-65 + SLH-DSA + ECC policy)
+pwsh -NoProfile -File powershell/TestCrypto.ps1
 ```
 
 ## Live External KMS Integration (`ctm-ekm-lab` Dependency)
 
 ![Sovereign eKMS Control Plane: crypto-lab + ctm-ekm-lab](docs/assets/ekms-control-plane-infographic.jpg)
 
-See the [Three-Stage Sovereign EKM & PQC Workflow Architecture](docs/security/THREE_STAGE_EKM_WORKFLOW.md) for detailed Mermaid flowcharts, runtime sequence diagrams, and KEK lifecycle state machines.
+See the [Three-Stage Sovereign EKM & PQC Workflow Architecture](docs/security/THREE_STAGE_EKM_WORKFLOW.md) for detailed Mermaid flowcharts, runtime sequence diagrams, and KEK lifecycle state machines. When the companion [ctm-ekm-lab](https://github.com/jsoehner/ctm-ekm-lab) service is running and `.env.ciphertrust` is sourced, `crypto-lab` automatically switches from offline simulation to live HTTPS + mTLS mode.
 
-When the companion [ctm-ekm-lab](https://github.com/jsoehner/ctm-ekm-lab) service (or a real CipherTrust Manager Community Edition appliance) is running and `.env.ciphertrust` is sourced, `crypto-lab` automatically switches from offline simulation to live HTTPS + mTLS mode.
+## 🔐 SBOM, CBOM & Automated Build Verification
 
-> **One-Command Auto-Activation (`./demo_langs.sh`):** If `CIPHERTRUST_URL` is unset and a sibling `../ctm-ekm-lab` directory (or `$CTM_EKM_LAB_DIR`) is present, `./demo_langs.sh` interactively prompts to auto-start `ctm-ekm-lab`'s local HTTPS + X.509 v3 mTLS server (`CM_REQUIRE_MTLS=true`), bootstrap `.env.ciphertrust` if missing, run the live EKM demos, and automatically stop the background server on exit (`trap EXIT`).
+- **SBOM/CBOM Governance:** Integrates [`jsoehner/jsi-bom-actions`](https://github.com/jsoehner/jsi-bom-actions) ([`.github/workflows/sbom-cbom.yml`](.github/workflows/sbom-cbom.yml)) — see latest report at [`docs/security/CRYPTOGRAPHIC_AUDIT.md`](docs/security/CRYPTOGRAPHIC_AUDIT.md).
+- **Automated Build & Functional Verification:** Onboarded to [`jsoehner/jsi-build-verify`](https://github.com/jsoehner/jsi-build-verify) ([`.github/workflows/verify.yml`](.github/workflows/verify.yml), `commit_mode: auto`) — see [`docs/BUILD_VERIFICATION.md`](docs/BUILD_VERIFICATION.md).
 
-```bash
-set -a && source /path/to/ctm-ekm-lab/.env.ciphertrust && set +a
+## Architectural Decision Records (Latest 4)
 
-# ./demo_langs.sh detects CIPHERTRUST_URL and runs the live EKM client
-./demo_langs.sh python
+See the full decision log (ADR-001 through ADR-015) at [`ADRs/README.md`](ADRs/README.md):
 
-# Run all unit tests plus the 8 live CTM integration tests
-python3 -m unittest discover -s python -p 'test_*.py' -v
-```
+| ADR | Decision | Status | Summary |
+| :--- | :--- | :--- | :--- |
+| [ADR-015](ADRs/015-ecdsa-p256-deprecation-and-multi-runtime-pqc-migration.md) | ECDSA-P256 Deprecation, >=384-Bit ECC Floor & Multi-Runtime Native PQC (`v3.0.0`) | Accepted | Disallows all ECC `<384-bit` (2027 P-256 distrust), unlocks native Python & PowerShell PQC, upgrades `@noble/post-quantum@0.8.0`, onboards `jsi-build-verify`. |
+| [ADR-014](ADRs/014-three-stage-sovereign-ekm-and-unified-governance.md) | Three-Stage Sovereign EKM & Unified `jsi-bom-actions` Governance | Accepted | `v2.0.0` architecture; supersedes inline CI in ADR-009. |
+| [ADR-013](ADRs/013-oidc-mtls-ekm-proxy-and-vault-transit-absorption.md) | Absorption of OIDC + mTLS Vault Transit EKM Proxy (`ekm-demo`) | Accepted | Stage 2 Layer-7 OIDC + Layer-4 mTLS Vault Transit pattern. |
+| [ADR-012](ADRs/012-sovereign-ekm-integration-and-educational-observability.md) | Sovereign eKMS Integration & Educational Observability | Accepted | Live `ctm-ekm-lab` integration & `[PROBLEM]/[WHAT]/[WHY]` telemetry. |
 
-### Verified Capabilities When `ctm-ekm-lab` Is Running
-1. **mTLS + JWT Key Provisioning**: Authenticates over mutual TLS and creates/inspects AES-256 KEKs (`/api/v1/vault/keys2`).
-2. **Live Envelope Encryption**: Wraps and unwraps local AES-256-GCM DEKs via CipherTrust (`/api/v1/crypto/{encrypt,decrypt}`).
-3. **AAD & Tamper Rejection**: Rejects mismatched AAD at KEK unwrap (`HTTP 400`) and tampered ciphertext locally (`InvalidTag`).
-4. **Cryptographic Kill-Switch & Recovery**: `deactivate_key()` blocks decryption (`HTTP 403`); `reactivate_key()` restores access.
-5. **Versioned Key Rotation**: `rotate_key()` advances the KEK to `v2` for new wraps while `v1` envelopes continue to unwrap.
-6. **Multi-Tenant Isolation**: Deactivating one tenant's KEK leaves other tenants' KEKs operational.
-7. **Auth & mTLS Enforcement**: Rejects invalid credentials/JWTs (`HTTP 401`) and unauthenticated TLS clients (`SSLError`).
+## FAQ & Contributing
 
-## How to Adopt These Patterns
-
-1. **Start from the ADR**: Read the decision record in [ADRs/](ADRs/) for the primitive you need before copying code. Each ADR explains key sizes, nonces, padding, and tradeoffs.
-2. **Use 256-bit symmetric keys and SHA-256+**: AES-256-GCM and SHA-256 retain 128-bit security against Grover's algorithm. Generate a fresh 96-bit CSPRNG nonce per encryption and bind context via Additional Authenticated Data (AAD).
-3. **Plan PQC migration with FIPS 203 & 204**:
-   - Replace or hybridize `X25519` / `RSA-OAEP` key exchange with **ML-KEM-768** + **HKDF-SHA-256** ([MlKemExample.java](java/src/main/java/org/example/crypto/MlKemExample.java), [ml_kem_example.js](javascript/src/ml_kem_example.js)).
-   - Replace `Ed25519` / `RSA-PSS` signatures with **ML-DSA-65** ([MlDsaExample.java](java/src/main/java/org/example/crypto/MlDsaExample.java), [ml_dsa_example.js](javascript/src/ml_dsa_example.js)).
-4. **Verify failure modes**: Every wrapper should reject tampered ciphertexts, mismatched AAD, and invalid signatures in constant time.
-
-## 🔐 SBOM, CBOM & PQC Governance
-
-This repository integrates the [`jsoehner/jsi-bom-actions`](https://github.com/jsoehner/jsi-bom-actions) GitHub Action ([`.github/workflows/sbom-cbom.yml`](.github/workflows/sbom-cbom.yml)) for automated Software Bill of Materials (SBOM), Cryptographic Bill of Materials (CBOM), and Post-Quantum Cryptography (PQC) readiness auditing.
-
-- **Latest Audit Report:** [`docs/security/CRYPTOGRAPHIC_AUDIT.md`](docs/security/CRYPTOGRAPHIC_AUDIT.md)
-- **Learn More:** [jsoehner/jsi-bom-actions](https://github.com/jsoehner/jsi-bom-actions)
-
-## Architectural Decision Records
-
-See the master index at [`ADRs/README.md`](ADRs/README.md):
-
-- [ADR-001: Cryptographic Standards](ADRs/001-cryptographic-standards.md)
-- [ADR-002: Authenticated Encryption (AES-GCM)](ADRs/002-authenticated-encryption-aes-gcm.md)
-- [ADR-003: Password Hashing (PBKDF2)](ADRs/003-password-hashing-pbkdf2.md)
-- [ADR-004: Key Agreement (X25519 + HKDF)](ADRs/004-key-agreement-x25519-hkdf.md)
-- [ADR-005: Asymmetric Cryptography (RSA-OAEP / PSS)](ADRs/005-asymmetric-cryptography-rsa-oaep-pss.md)
-- [ADR-006: Digital Signatures (Ed25519)](ADRs/006-digital-signatures-ed25519.md)
-- [ADR-007: Message Authentication (HMAC)](ADRs/007-message-authentication-hmac.md)
-- [ADR-008: Key Wrapping & Serialization](ADRs/008-key-wrapping-and-serialization.md)
-- [ADR-009: Automated SBOM & CBOM Governance](ADRs/009-automated-sbom-cbom-supply-chain-governance.md) *(Partially Superseded by ADR-014)*
-- [ADR-010: Post-Quantum Cryptography (ML-KEM-768 & ML-DSA-65)](ADRs/010-post-quantum-cryptography-ml-kem-ml-dsa.md)
-- [ADR-011: Cloud HSM BYOK/CMK & External KMS (EKM/HYOK) Control](ADRs/011-cloud-hsm-byok-cmk-and-ekm-control.md)
-- [ADR-012: Sovereign eKMS Integration & Educational Observability](ADRs/012-sovereign-ekm-integration-and-educational-observability.md)
-- [ADR-013: Absorption of OIDC + mTLS Vault Transit EKM Proxy (`ekm-demo`)](ADRs/013-oidc-mtls-ekm-proxy-and-vault-transit-absorption.md)
-- [ADR-014: Three-Stage Sovereign EKM Architecture, Unified `jsi-bom-actions` Governance & Automated Verification](ADRs/014-three-stage-sovereign-ekm-and-unified-governance.md)
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions, security rules, and PR requirements.
+- **Frequently Asked Questions:** See [docs/FAQ.md](docs/FAQ.md) for ECDSA-P256 deprecation deadlines, `<384-bit` ECC policy, runtime PQC prerequisites, and `@noble/post-quantum@0.8.0` migration notes.
+- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions, security rules, and PR requirements.

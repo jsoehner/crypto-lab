@@ -16,6 +16,10 @@ import {
   generateKeyPair as generateDsaKeyPair,
   sign as dsaSign,
   verify as dsaVerify,
+  assertApprovedEllipticCurve,
+  generateP384BridgeKeyPair,
+  dualSignTransition,
+  dualVerifyTransition,
 } from '../src/ml_dsa_example.js';
 import {
   generateX25519KeyPair,
@@ -103,10 +107,49 @@ test('Hybrid X25519 + ML-KEM-768 encrypts/decrypts and rejects wrong AAD', () =>
   assert.throws(() => decryptHybrid(bobX.privateKey, aliceX.publicKey, bobKem.secretKey, payload, Buffer.from('bad-aad')));
 });
 
-test('SLH-DSA (FIPS 205) signs and verifies, rejecting tampered messages', () => {
+test('SLH-DSA (FIPS 205) signs and verifies, rejecting tampered messages and wrong context', () => {
   const { publicKey, secretKey } = generateSlhKeyPair();
   const msg = Buffer.from('root-ca-payload');
   const sig = slhSign(secretKey, msg);
   assert.equal(slhVerify(publicKey, msg, sig), true);
   assert.equal(slhVerify(publicKey, Buffer.from('tampered-ca-payload'), sig), false);
+  assert.equal(slhVerify(publicKey, msg, sig, new TextEncoder().encode('wrong-context')), false);
+});
+
+test('ML-DSA-65 rejects mismatched domain-separation context', () => {
+  const { publicKey, secretKey } = generateDsaKeyPair();
+  const msg = Buffer.from('context-bound payload');
+  const sig = dsaSign(secretKey, msg);
+  assert.equal(dsaVerify(publicKey, msg, sig, new TextEncoder().encode('wrong-context')), false);
+});
+
+test('ECC >=384-bit policy disallows P-256 (prime256v1/secp256r1) and weaker curves', () => {
+  for (const disallowed of ['prime256v1', 'secp256r1', 'secp256k1', 'secp224r1', 'P-256']) {
+    assert.throws(() => assertApprovedEllipticCurve(disallowed), RangeError);
+    assert.throws(() => generateP384BridgeKeyPair(disallowed), RangeError);
+  }
+  assert.doesNotThrow(() => generateP384BridgeKeyPair('secp384r1'));
+  assert.doesNotThrow(() => generateP384BridgeKeyPair('secp521r1'));
+});
+
+test('Dual-Signing (ML-DSA-65 + ECDSA-P384) verifies valid bundle and rejects tampering', () => {
+  const pqc = generateDsaKeyPair();
+  const p384 = generateP384BridgeKeyPair('secp384r1');
+  const msg = Buffer.from('dual-signed transition payload');
+  const bundle = dualSignTransition(pqc.secretKey, p384.privateKey, msg);
+
+  assert.equal(dualVerifyTransition(pqc.publicKey, p384.publicKey, msg, bundle), true);
+  assert.equal(
+    dualVerifyTransition(pqc.publicKey, p384.publicKey, Buffer.from('tampered'), bundle),
+    false
+  );
+  const badBridge = Buffer.from(bundle.ecdsaP384Signature);
+  badBridge[0] ^= 0xff;
+  assert.equal(
+    dualVerifyTransition(pqc.publicKey, p384.publicKey, msg, {
+      mldsaSignature: bundle.mldsaSignature,
+      ecdsaP384Signature: badBridge,
+    }),
+    false
+  );
 });

@@ -31,14 +31,14 @@ export function decapsulate(cipherText, secretKey) {
 }
 
 /**
- * Derive a 256-bit symmetric session key from an ML-KEM shared secret using HKDF-SHA-256.
+ * Derive a 256-bit symmetric session key from an ML-KEM shared secret using HKDF-SHA-384.
  * @param {Uint8Array} sharedSecret
  * @param {Uint8Array} salt
  * @param {Uint8Array} info
  * @returns {Buffer}
  */
 export function deriveSessionKey(sharedSecret, salt, info) {
-  const derived = hkdfSync('sha256', sharedSecret, salt, info, 32);
+  const derived = hkdfSync('sha384', sharedSecret, salt, info, 32);
   return Buffer.from(derived);
 }
 

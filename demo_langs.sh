@@ -106,10 +106,10 @@ if [ -z "$choice" ]; then
 fi
 
 run_python() {
-    echo -e "\n${GREEN}[Python] Classical Cryptography & Key Protection${NC}"
-    echo -e "  ${MAGENTA}[PROBLEM]${NC} Plaintext data, weak hashes, and unauthenticated ciphertexts expose secrets to tampering and brute force."
-    echo -e "  ${CYAN}[WHAT]${NC}    Running SHA-256, HMAC, PBKDF2, AES-256-GCM, RSA-3072, Ed25519, X25519+HKDF, AES-KW, and encrypted PKCS#8."
-    echo -e "  ${YELLOW}[WHY]${NC}     Uses CSPRNG nonces/salts, constant-time checks, and 256-bit symmetric keys (Grover-resistant)."
+    echo -e "\n${GREEN}[Python] Classical & Native Post-Quantum Cryptography (FIPS 203 / 204)${NC}"
+    echo -e "  ${MAGENTA}[PROBLEM]${NC} Plaintext data, deprecated ECDSA-P256 (<384-bit ECC), and Shor-vulnerable keys expose secrets."
+    echo -e "  ${CYAN}[WHAT]${NC}    Running SHA-256, HMAC, PBKDF2, AES-256-GCM, RSA-3072, Ed25519, X25519+HKDF, AES-KW, PKCS#8, ML-KEM-768, Hybrid X25519+ML-KEM-768, and ML-DSA-65 + P-384 Dual-Sign."
+    echo -e "  ${YELLOW}[WHY]${NC}     Uses cryptography>=51.0.1 native OpenSSL 3.5+/4.0 PQC, CSPRNG nonces, and >=384-bit ECC transitional policy."
     if command -v python3 &> /dev/null; then
         python3 python/run_all.py
         echo -e "\n${GREEN}[External KMS / CTM] Sovereign Key Control Plane${NC}"
@@ -151,9 +151,15 @@ run_javascript() {
 }
 
 run_powershell() {
-    echo -e "\n${GREEN}[PowerShell] Running AES-256-GCM example...${NC}"
+    echo -e "\n${GREEN}[PowerShell 7.7+ / .NET 11+] Classical & Native Post-Quantum (FIPS 203 / 204 / 205)${NC}"
+    echo -e "  ${MAGENTA}[PROBLEM]${NC} Windows/cross-platform automation scripts need native PQC without external C wrappers."
+    echo -e "  ${CYAN}[WHAT]${NC}    Running AES-256-GCM, native ML-KEM-768 (FIPS 203), ML-DSA-65 (FIPS 204), and SLH-DSA-SHA2-128f (FIPS 205)."
+    echo -e "  ${YELLOW}[WHY]${NC}     .NET 10+/11+ exposes System.Security.Cryptography.MLKem, MLDsa, and SlhDsa natively."
     if command -v pwsh &> /dev/null; then
         pwsh -NoProfile -File powershell/AesGcmExample.ps1
+        pwsh -NoProfile -File powershell/MlKemExample.ps1
+        pwsh -NoProfile -File powershell/MlDsaExample.ps1
+        pwsh -NoProfile -File powershell/SlhDsaExample.ps1
     else
         echo "PowerShell (pwsh) is not installed."
     fi

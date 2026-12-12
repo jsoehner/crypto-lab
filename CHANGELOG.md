@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented in this file.
 
+## [3.0.0] - 2026-12-12
+
+### Breaking Changes & Security Policy
+- **ECDSA-P256 Deprecation & Strict >=384-Bit ECC Floor (`ADR-015`):** Disallowed all elliptic curves below 384 bits (`ECDSA-P256`/`secp256r1`/`prime256v1`/`nistP256`, `secp256k1`, `P-224`, `P-192`) ahead of the **Feb 23, 2027 (Windows)** and **Mar 15, 2027 (Chrome/Edge)** CA distrust deadlines and **NISTIR 8547**. Programmatic curve policy guards enforce `>=384-bit` curves (`P-384`/`P-521`) strictly as transitional classical bridges paired with PQC.
+- **`@noble/post-quantum` `0.4.1` → `0.8.0`:** Upgraded JavaScript PQC examples and tests to the `0.8.0` signature API (`sign(message, secretKey, opts)` / `verify(signature, message, publicKey, opts)`), FIPS 204/205 `context` separation, and `HKDF-SHA-384`.
+- **Python Dependency Upgrade (`cryptography>=51.0.1`):** Upgraded `python/requirements.txt` to require PyCA `cryptography>=51.0.1` (OpenSSL 3.5+/4.0 native PQC backend).
+
+### Added
+- **Python Native PQC (FIPS 203 & 204):** Added `python/ml_kem_example.py` (`ML-KEM-768` + `HKDF-SHA-384` + `AES-256-GCM`), `python/hybrid_kem_example.py` (`X25519 + ML-KEM-768`), and `python/ml_dsa_example.py` (`ML-DSA-65` with context + `ECDSA-P384` Dual-Signing).
+- **PowerShell 7.7+ / `.NET 11+` Native PQC (FIPS 203, 204 & 205):** Fixed `powershell/AesGcmExample.ps1` and added `powershell/MlKemExample.ps1`, `powershell/MlDsaExample.ps1`, `powershell/SlhDsaExample.ps1`, and `powershell/TestCrypto.ps1`.
+- **Comprehensive Multi-Language Build & Deploy Tests:** Added `python/test_pqc_and_policy.py`, expanded `TestCrypto.java` and `javascript/tests/crypto.test.js`, added PowerShell CI job in `.github/workflows/ci-tests.yml`, and onboarded SHA-pinned `.github/workflows/verify.yml` (`jsoehner/jsi-build-verify@v1.0.5`, `commit_mode: auto`).
+- **Documentation, Before-vs-After Guide, FAQ & Visuals:** Added `ADRs/015-ecdsa-p256-deprecation-and-multi-runtime-pqc-migration.md`, `docs/FAQ.md`, `docs/assets/pqc-v3-migration-architecture.jpg`, Mermaid timelines/diagrams, and updated `README.md`, `docs/security/PQC_MIGRATION_ASSESSMENT.md`, and `docs/security/PQC_UPGRADE_PATH_SUPPORT.md`.
+- **AST Scanner Updates:** Extended `scripts/scan_crypto_ast.py` to scan `.ps1` files, detect Python/PowerShell native PQC primitives, and annotate `ECDSA-P256` with urgent 2027 distrust metadata.
+
 ## [Unreleased]
 
 ### Added

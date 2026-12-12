@@ -19,14 +19,14 @@ from typing import List, Dict, Any
 # Pattern definitions for cryptographic calls across languages
 CRYPTO_PATTERNS = [
     # Post-Quantum Cryptography (NIST FIPS 203, 204, 205)
-    {"pattern": r"\b(?:ML[-_]?KEM[-_]?(?:512|768|1024)?|KYBER(?:512|768|1024)?)\b", "name": "ML-KEM-768", "primitive": "kem", "pqc_status": "POST-QUANTUM READY", "std": "NIST FIPS 203"},
-    {"pattern": r"\b(?:ML[-_]?DSA[-_]?(?:44|65|87)?|DILITHIUM[235]?)\b", "name": "ML-DSA-65", "primitive": "signature", "pqc_status": "POST-QUANTUM READY", "std": "NIST FIPS 204"},
-    {"pattern": r"\b(?:SLH[-_]?DSA|SPHINCS\+?)\b", "name": "SLH-DSA", "primitive": "signature", "pqc_status": "POST-QUANTUM READY", "std": "NIST FIPS 205"},
+    {"pattern": r"\b(?:ML[-_]?KEM[-_]?(?:512|768|1024)?|MLKEM(?:512|768|1024)(?:Private|Public)Key|KYBER(?:512|768|1024)?)\b", "name": "ML-KEM-768", "primitive": "kem", "pqc_status": "POST-QUANTUM READY", "std": "NIST FIPS 203"},
+    {"pattern": r"\b(?:ML[-_]?DSA[-_]?(?:44|65|87)?|MLDSA(?:44|65|87)(?:Private|Public)Key|DILITHIUM[235]?)\b", "name": "ML-DSA-65", "primitive": "signature", "pqc_status": "POST-QUANTUM READY", "std": "NIST FIPS 204"},
+    {"pattern": r"\b(?:SLH[-_]?DSA|SlhDsa(?:Sha2|Shake)?[_\w]*|SPHINCS\+?)\b", "name": "SLH-DSA", "primitive": "signature", "pqc_status": "POST-QUANTUM READY", "std": "NIST FIPS 205"},
     {"pattern": r"\b(?:LMS|XMSS)\b", "name": "Stateful-Hash-Signature", "primitive": "signature", "pqc_status": "POST-QUANTUM READY", "std": "RFC 8554/8391"},
 
     # Classical Asymmetric (Quantum-Vulnerable)
     {"pattern": r"\b(?:RSA[-_]?(?:1024|2048|3072|4096)?|rsa\.generate_private_key|RSA\.Create)\b", "name": "RSA-2048", "primitive": "signature", "pqc_status": "QUANTUM-VULNERABLE", "param": "2048"},
-    {"pattern": r"\b(?:ECDSA|secp256r1|prime256v1|P-256|ECDsa\.Create)\b", "name": "ECDSA-P256", "primitive": "signature", "pqc_status": "QUANTUM-VULNERABLE", "param": "secp256r1"},
+    {"pattern": r"\b(?:ECDSA|secp256r1|prime256v1|P-256|nistP256|secp256k1|secp224r1|secp192r1|ECDsa\.Create)\b", "name": "ECDSA-P256", "primitive": "signature", "pqc_status": "QUANTUM-VULNERABLE", "param": "secp256r1", "deprecation_note": "DISALLOWED (<384-bit ECC minimum; Windows Feb 23, 2027 & Chrome/Edge Mar 15, 2027 CA distrust; NISTIR 8547)"},
     {"pattern": r"\b(?:ECDH|X25519|curve25519)\b", "name": "ECDH-X25519", "primitive": "key-agreement", "pqc_status": "QUANTUM-VULNERABLE", "param": "25519"},
     {"pattern": r"\b(?:Ed25519|Ed448)\b", "name": "Ed25519", "primitive": "signature", "pqc_status": "QUANTUM-VULNERABLE", "param": "25519"},
     {"pattern": r"\b(?:Diffie[-_ ]?Hellman|DHE-)\b", "name": "Diffie-Hellman", "primitive": "key-agreement", "pqc_status": "QUANTUM-VULNERABLE"},
@@ -53,7 +53,7 @@ CRYPTO_PATTERNS = [
 # File extensions to scan
 SOURCE_EXTENSIONS = {
     ".py", ".js", ".ts", ".jsx", ".tsx", ".go", ".java",
-    ".c", ".cpp", ".cc", ".h", ".hpp", ".cs", ".rs", ".kt"
+    ".c", ".cpp", ".cc", ".h", ".hpp", ".cs", ".rs", ".kt", ".ps1"
 }
 
 IGNORED_DIRS = {

@@ -10,7 +10,7 @@ export function generateX25519KeyPair() {
 }
 
 /**
- * Derive a 256-bit hybrid session key by combining X25519 and ML-KEM-768 shared secrets via HKDF-SHA-256.
+ * Derive a 256-bit hybrid session key by combining X25519 and ML-KEM-768 shared secrets via HKDF-SHA-384.
  * @param {Buffer|Uint8Array} x25519Secret
  * @param {Buffer|Uint8Array} mlKemSecret
  * @param {Buffer|Uint8Array} salt
@@ -19,7 +19,7 @@ export function generateX25519KeyPair() {
  */
 export function combineHybridSecrets(x25519Secret, mlKemSecret, salt, info) {
   const ikm = Buffer.concat([Buffer.from(x25519Secret), Buffer.from(mlKemSecret)]);
-  return Buffer.from(hkdfSync('sha256', ikm, salt, info, 32));
+  return Buffer.from(hkdfSync('sha384', ikm, salt, info, 32));
 }
 
 /**

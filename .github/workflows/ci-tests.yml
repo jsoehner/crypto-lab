@@ -77,3 +77,23 @@ jobs:
         run: |
           npm test
           npm run demo
+
+  powershell-tests:
+    name: PowerShell Classical & PQC Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run PowerShell crypto tests
+        shell: pwsh
+        run: |
+          & ./powershell/AesGcmExample.ps1
+          $mlKemType = "System.Security.Cryptography.MLKem" -as [type]
+          $mlDsaType = "System.Security.Cryptography.MLDsa" -as [type]
+          $slhDsaType = "System.Security.Cryptography.SlhDsa" -as [type]
+          if ($mlKemType -and $mlDsaType -and $slhDsaType -and $mlKemType::IsSupported -and $mlDsaType::IsSupported -and $slhDsaType::IsSupported) {
+            & ./powershell/TestCrypto.ps1
+          } else {
+            Write-Host "Runner .NET $([System.Environment]::Version) does not yet expose native MLKem/MLDsa/SlhDsa; skipping .NET 10+ PQC assertions."
+          }

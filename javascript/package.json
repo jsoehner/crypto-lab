@@ -1,7 +1,7 @@
 {
   "name": "crypto-lab-js",
-  "version": "2.0.0",
-  "description": "Node.js classical and post-quantum (FIPS 203 / FIPS 204) cryptographic reference examples",
+  "version": "3.0.0",
+  "description": "Node.js classical and post-quantum (FIPS 203 / FIPS 204 / FIPS 205) cryptographic reference examples",
   "type": "module",
   "scripts": {
     "demo": "node src/run_all.js",
@@ -9,6 +9,6 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@noble/post-quantum": "^0.4.0"
+    "@noble/post-quantum": "^0.8.0"
   }
 }

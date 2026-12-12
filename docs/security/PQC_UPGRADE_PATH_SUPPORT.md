@@ -1,37 +1,58 @@
 # PQC Upgrade Path Support & Blockers Report
 
-**Last Verified:** 2026-11-18 | **Version:** `1.2.0`
+**Last Verified:** 2026-12-12 | **Version:** `3.0.0`
 
 ## Purpose
 
-This report documents what Post-Quantum Cryptography (PQC) upgrades can be achieved **today** in each language runtime in this repository, and **why** certain upgrade paths remain blocked without external C/native dependencies or newer runtime releases.
+This report documents what Post-Quantum Cryptography (PQC) upgrades are natively supported **today** across every language runtime in `crypto-lab` and tracks any remaining ecosystem gaps (such as `SLH-DSA` in standard Java JCA or older LTS runtimes).
 
-## Current vs. Future Support Dashboard
+## Current vs. Future Support Dashboard (`v3.0.0`)
 
-| Language / Runtime | Tested Version | Classical Asymmetric | ML-KEM-768 (FIPS 203) | Hybrid X25519 + ML-KEM-768 | ML-DSA-65 (FIPS 204) | SLH-DSA (FIPS 205) | Primary Blocker for Full Native Upgrade |
+| Language / Runtime | Tested Version | Classical Asymmetric (Migration Target) | ML-KEM-768 (FIPS 203) | Hybrid X25519 + ML-KEM-768 | ML-DSA-65 (FIPS 204) | SLH-DSA (FIPS 205) | Remaining Gap / Notes |
 |---|---|---|---|---|---|---|---|
-| **Java** | OpenJDK `25.0.4.1` | `X25519`, `Ed25519`, `RSA-3072` | 🟢 **Native** (JEP 496) | 🟢 **Native** (`X25519` + `ML-KEM-768`) | 🟢 **Native** (JEP 497) | 🔴 **Blocked** (Needs Bouncy Castle / external JCA) | Standard JCA lacks `SLH-DSA`; LTS runtimes `< JDK 24` lack `ML-KEM` and `ML-DSA` |
-| **JavaScript (Node.js)** | Node.js `v22.23.2` | `X25519` (`node:crypto`) | 🟡 **Package** (`@noble/post-quantum`) | 🟡 **Package** (`node:crypto` + `@noble`) | 🟡 **Package** (`@noble/post-quantum`) | 🟡 **Package** (`@noble/post-quantum`) | `node:crypto` stdlib does not expose PQC primitives natively without OpenSSL 3.5+ / third-party JS |
-| **Python** | Python `3.15.2` / `cryptography 50.0.0` | `X25519`, `Ed25519`, `RSA-3072` | 🔴 **Blocked** (No stdlib / PyCA API) | 🔴 **Blocked** | 🔴 **Blocked** | 🔴 **Blocked** | `cryptography.hazmat.primitives.asymmetric` (`50.0.0`) does not expose `ML-KEM`, `ML-DSA`, or `SLH-DSA` |
-| **PowerShell (.NET)** | Not installed on host (`pwsh` missing) | `AesGcm` only in repo | 🔴 **Blocked** (Needs .NET 10+ & OS OpenSSL 3.5+) | 🔴 **Blocked** | 🔴 **Blocked** | 🔴 **Blocked** | Built-in `MLKem`/`MLDsa`/`SlhDsa` require .NET 10+ and underlying OS OpenSSL 3.5+ / CNG support |
+| **Python** | Python `3.15.2` / `cryptography 51.0.1` (`OpenSSL 4.0.3`) | `X25519`, `Ed25519`, `RSA-3072`, `P-384` bridge | 🟢 **Native** (`mlkem.MLKEM768*`) | 🟢 **Native** (`X25519` + `ML-KEM-768`) | 🟢 **Native** (`mldsa.MLDSA65*` + P-384 Dual-Sign) | 🟡 Pending upstream PyCA binding | Unlocked in `v3.0.0`! Requires `cryptography>=51.0.1` (OpenSSL 3.5+/4.0). |
+| **PowerShell (.NET)** | PowerShell `7.7.1` / `.NET 11.0.1` | `AesGcm`, `P-384` policy check | 🟢 **Native** (`MLKem.MLKem768`) | 🟡 Composable via `ECDiffieHellman` + `MLKem` | 🟢 **Native** (`MLDsa.MLDsa65`) | 🟢 **Native** (`SlhDsa.SlhDsaSha2_128f`) | Unlocked in `v3.0.0`! Requires `.NET 10+/11+` + OS OpenSSL 3.5+/4.0 or Windows CNG. |
+| **Java** | OpenJDK `25.0.5.1` | `X25519`, `Ed25519`, `RSA-3072`, `P-384` bridge | 🟢 **Native** (JEP 496) | 🟢 **Native** (`X25519` + `ML-KEM-768`) | 🟢 **Native** (JEP 497 + P-384 Dual-Sign) | 🔴 Blocked in std JCA (Needs Bouncy Castle) | Standard JCA lacks `SLH-DSA`; LTS `< JDK 24` lacks all native PQC. |
+| **JavaScript (Node.js)** | Node.js `v22.23.2` / `@noble/post-quantum 0.8.0` | `X25519`, `P-384` bridge (`node:crypto`) | 🟡 **Audited JS** (`@noble/post-quantum`) | 🟡 **Audited JS** (`node:crypto` + `@noble`) | 🟡 **Audited JS** (`@noble` + P-384 Dual-Sign) | 🟡 **Audited JS** (`@noble/post-quantum`) | `node:crypto` stdlib awaits OpenSSL 3.5+ PQC bindings; `@noble/post-quantum@0.8.0` adds FIPS 204/205 context support. |
 
-## Why Full PQC Migration Cannot Be Achieved Everywhere Today
+## Multi-Runtime PQC Architecture (`v3.0.0`)
 
-### 1. Python (`cryptography==50.0.0`)
-- **Verified Gap:** Inspecting `cryptography.hazmat.primitives.asymmetric` in `cryptography 50.0.0` shows no `mlkem`, `mldsa`, or `slhdsa` modules.
-- **Why It Cannot Be Achieved Natively:** PyCA `cryptography` delegates asymmetric primitives to its linked OpenSSL backend and has not yet exposed FIPS 203/204/205 APIs in the standard wheel.
-- **Future Unlock Path:** Upgrade to a PyCA `cryptography` release built on OpenSSL 3.5+ once `mlkem`/`mldsa` bindings ship, or adopt `liboqs-python` in environments that allow native C/liboqs builds.
+```mermaid
+flowchart LR
+    subgraph Disallowed["Disallowed Legacy (<384-bit ECC)"]
+        P256["ECDSA P-256 / secp256r1<br/>(Distrusted Feb/Mar 2027)"]
+        WEAK["P-224 / P-192 / secp256k1"]
+    end
 
-### 2. Java (OpenJDK 25 vs. LTS 17/21)
-- **Verified Gap:** OpenJDK 25 natively supports `ML-KEM-768` and `ML-DSA-65`, but does not include a standard JCA provider for `SLH-DSA` (FIPS 205).
-- **Why Older LTS Environments Are Blocked:** Production estates pinned to Java 17 or Java 21 LTS lack JEP 496 (`ML-KEM`) and JEP 497 (`ML-DSA`) entirely.
-- **Future Unlock Path:** Upgrade runtimes to JDK 25+ for native `ML-KEM`/`ML-DSA`, and add Bouncy Castle (`BCPQC`) where `SLH-DSA` or JDK 17/21 compatibility is required.
+    subgraph Gate["v3.0.0 Cryptographic Policy Gate"]
+        POL["Enforce >=384-bit ECC Floor<br/>+ NIST FIPS 203 / 204 / 205"]
+    end
 
-### 3. JavaScript (Node.js 22)
-- **Verified Gap:** Node.js `v22.23.2` `node:crypto` supports `X25519`, `HKDF`, and `AES-256-GCM`, but lacks built-in `ML-KEM`, `ML-DSA`, and `SLH-DSA`.
-- **Workaround Used Here:** Pure-JS `@noble/post-quantum` provides FIPS 203/204/205 without native C addons, but adds a third-party dependency.
-- **Future Unlock Path:** Native `node:crypto` support once Node.js LTS ships with OpenSSL 3.5+ PQC EVP bindings.
+    subgraph Runtimes["All 4 Runtimes Now PQC-Capable"]
+        PY["Python 3.15 + cryptography 51.0.1<br/>Native ML-KEM-768, Hybrid KEM, ML-DSA-65 + P-384"]
+        PS["PowerShell 7.7 + .NET 11.0.1<br/>Native MLKem, MLDsa, SlhDsa"]
+        JV["Java 25 (OpenJDK 25.0.5)<br/>Native JEP 496 ML-KEM, JEP 497 ML-DSA + P-384"]
+        JS["Node.js 22 + @noble/post-quantum 0.8.0<br/>ML-KEM-768, Hybrid KEM, ML-DSA-65, SLH-DSA"]
+    end
 
-### 4. PowerShell (.NET)
-- **Verified Gap:** The Linux host lacks `pwsh`, and .NET 8/9 LTS runtimes do not expose `MLKem`, `MLDsa`, or `SlhDsa` in `System.Security.Cryptography`.
-- **Future Unlock Path:** .NET 10+ paired with OS-level OpenSSL 3.5+ (Linux) or PQC-enabled Windows CNG.
+    Disallowed -->|"Blocked by policy & tests"| Gate
+    Gate --> Runtimes
+```
+
+## Runtime Unlock Details
+
+### 1. Python (`cryptography>=51.0.1` + OpenSSL 4.0.3) — 🟢 UNLOCKED
+- **Previous Status (`v2.0.0`):** 🔴 Blocked — `cryptography 50.0.0` lacked reference implementations in `crypto-lab`.
+- **Current Status (`v3.0.0`):** Native `MLKEM768PrivateKey` / `MLKEM768PublicKey` (FIPS 203) and `MLDSA65PrivateKey` / `MLDSA65PublicKey` (FIPS 204, with `context` and `sign_mu`/`verify_mu`) are implemented and tested in `python/ml_kem_example.py`, `python/hybrid_kem_example.py`, and `python/ml_dsa_example.py`.
+
+### 2. PowerShell 7.7.1 (`.NET 11.0.1`) — 🟢 UNLOCKED
+- **Previous Status (`v2.0.0`):** 🔴 Blocked — `pwsh` was not installed and `.NET 8/9` lacked native PQC types.
+- **Current Status (`v3.0.0`):** `[System.Security.Cryptography.MLKem]::IsSupported`, `MLDsa::IsSupported`, and `SlhDsa::IsSupported` all return `True` on Fedora 45 / `.NET 11.0.1`. Full FIPS 203/204/205 examples and `powershell/TestCrypto.ps1` are now active.
+
+### 3. JavaScript (Node.js 22 + `@noble/post-quantum@0.8.0`) — 🟡 UPGRADED
+- Upgraded from `@noble/post-quantum@0.4.1` to `0.8.0`.
+- Adapted to the `0.8.0` argument order (`sign(message, secretKey, opts)` / `verify(signature, message, publicKey, opts)`), enabled FIPS 204/205 domain-separation `context`, upgraded KDFs to `HKDF-SHA-384`, and added `P-384` Dual-Signing + `>=384-bit` ECC policy guards.
+
+### 4. Java (`OpenJDK 25.0.5.1`) — 🟢 ENHANCED
+- Native JEP 496 (`ML-KEM-768`) and JEP 497 (`ML-DSA-65`) verified on OpenJDK `25.0.5.1`, enhanced with `>=384-bit` ECC policy enforcement and `ML-DSA-65 + ECDSA-P384` Dual-Signing.
+- `SLH-DSA` in Java still requires Bouncy Castle (`BCPQC`) until added to a future JEP.

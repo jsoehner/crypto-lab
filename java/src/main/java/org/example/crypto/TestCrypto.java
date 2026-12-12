@@ -106,7 +106,7 @@ public final class TestCrypto {
                 "Hybrid X25519+ML-KEM-768 round-trip failed"
         );
 
-        // ML-DSA-65 (FIPS 204)
+        // ML-DSA-65 (FIPS 204) + ECC >=384-bit Policy & Dual-Signing Transition
         KeyPair mlDsaKeys = MlDsaExample.generateKeyPair();
         byte[] mlDsaMsg = "pqc message".getBytes(StandardCharsets.UTF_8);
         byte[] mlDsaSig = MlDsaExample.sign(mlDsaKeys.getPrivate(), mlDsaMsg);
@@ -115,6 +115,51 @@ public final class TestCrypto {
                 !MlDsaExample.verify(mlDsaKeys.getPublic(), "tampered".getBytes(StandardCharsets.UTF_8), mlDsaSig),
                 "ML-DSA-65 accepted tampered message"
         );
+
+        // Enforce >=384-bit ECC minimum: P-256 (secp256r1) must be rejected
+        boolean rejectedP256 = false;
+        try {
+            MlDsaExample.generateP384BridgeKeyPair("secp256r1");
+        } catch (IllegalArgumentException expected) {
+            rejectedP256 = true;
+        }
+        CryptoSupport.require(rejectedP256, "ECC policy failed to reject disallowed secp256r1 (P-256)");
+
+        // Dual-Signing (ML-DSA-65 + ECDSA-P384) happy path and tamper rejection
+        KeyPair p384Keys = MlDsaExample.generateP384BridgeKeyPair("secp384r1");
+        MlDsaExample.DualSignatureBundle dualBundle = MlDsaExample.dualSignTransition(
+                mlDsaKeys.getPrivate(), p384Keys.getPrivate(), mlDsaMsg
+        );
+        CryptoSupport.require(
+                MlDsaExample.dualVerifyTransition(mlDsaKeys.getPublic(), p384Keys.getPublic(), mlDsaMsg, dualBundle),
+                "Dual-Sign ML-DSA-65 + ECDSA-P384 verify failed"
+        );
+        CryptoSupport.require(
+                !MlDsaExample.dualVerifyTransition(
+                        mlDsaKeys.getPublic(), p384Keys.getPublic(), "tampered".getBytes(StandardCharsets.UTF_8), dualBundle
+                ),
+                "Dual-Sign accepted tampered message"
+        );
+
+        // ML-KEM-768 KEM-DEM wrong-AAD rejection
+        boolean kemRejectedWrongAad = false;
+        try {
+            MlKemExample.decryptWithKem(mlKemKeys.getPrivate(), kemEnv, "wrong-aad".getBytes(StandardCharsets.UTF_8));
+        } catch (AEADBadTagException expected) {
+            kemRejectedWrongAad = true;
+        }
+        CryptoSupport.require(kemRejectedWrongAad, "ML-KEM-768 KEM-DEM accepted wrong AAD");
+
+        // Hybrid X25519 + ML-KEM-768 wrong-AAD rejection
+        boolean hybridRejectedWrongAad = false;
+        try {
+            HybridX25519MlKemExample.decryptHybrid(
+                    bobX25519, aliceX25519.getPublic(), mlKemKeys.getPrivate(), salt, hybridCt, "wrong-aad".getBytes(StandardCharsets.UTF_8)
+            );
+        } catch (AEADBadTagException expected) {
+            hybridRejectedWrongAad = true;
+        }
+        CryptoSupport.require(hybridRejectedWrongAad, "Hybrid KEM accepted wrong AAD");
 
         System.out.println("All Java tests passed!");
     }

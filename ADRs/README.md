@@ -1,6 +1,6 @@
 # Architectural Decision Records (ADRs)
 
-Master decision log for `crypto-lab` (`v2.0.0`).
+Master decision log for `crypto-lab` (`v3.0.0`).
 
 | ADR | Title | Status | Notes |
 | :--- | :--- | :--- | :--- |
@@ -18,3 +18,4 @@ Master decision log for `crypto-lab` (`v2.0.0`).
 | [ADR-012](012-sovereign-ekm-integration-and-educational-observability.md) | Sovereign eKMS Integration & Educational Observability | Accepted | Live `ctm-ekm-lab` integration & `[PROBLEM]/[WHAT]/[WHY]` telemetry |
 | [ADR-013](013-oidc-mtls-ekm-proxy-and-vault-transit-absorption.md) | Absorption of OIDC + mTLS Vault Transit EKM Proxy (`ekm-demo`) | Accepted | Stage 2 OIDC + mTLS + Vault Transit pattern |
 | [ADR-014](014-three-stage-sovereign-ekm-and-unified-governance.md) | Three-Stage Sovereign EKM Architecture, Unified `jsi-bom-actions` Governance & Automated Verification | Accepted | `v2.0.0` milestone; supersedes inline CI in [ADR-009](009-automated-sbom-cbom-supply-chain-governance.md) |
+| [ADR-015](015-ecdsa-p256-deprecation-and-multi-runtime-pqc-migration.md) | ECDSA-P256 Deprecation, >=384-Bit ECC Floor, Multi-Runtime Native PQC & Automated Verification | Accepted | `v3.0.0` milestone; unlocks native Python & PowerShell PQC, enforces >=384-bit ECC minimum, onboards `jsi-build-verify` |
